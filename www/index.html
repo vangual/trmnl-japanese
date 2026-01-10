@@ -40,6 +40,14 @@
             font-family: "Helvetica Neue", Helvetica, Arial, "Source Han Sans", "源ノ角ゴシック", "Hiragino Sans", "HiraKakuProN-W3", "Hiragino Kaku Gothic ProN W3", "Hiragino Kaku Gothic ProN", "ヒラギノ角ゴ ProN W3", "Noto Sans", "Noto Sans CJK JP", "メイリオ", Meiryo, "游ゴシック", YuGothic, "ＭＳ Ｐゴシック", "MS PGothic", "ＭＳ ゴシック", "MS Gothic", sans-serif;
         }
 
+        .romanji {
+            display: block;
+            font-size: 30%;
+            min-height: 0.3em;
+            margin-bottom: -0.5em;
+            color: #666;
+        }
+
         .furigana {
             display: block;
             font-size: 45%;
@@ -55,6 +63,13 @@
             text-align: center;
             min-width: 2em;
             line-height: 1.15;
+        }
+
+        .romanji span {
+            display: inline-block;
+            text-align: center;
+            min-width: 2em;
+            line-height: 1;
         }
 
         .sentences .japanese .furigana {
@@ -95,6 +110,110 @@
     <div id="qrcode"></div>
 </body>
 <script>
+    // Hiragana to Romanji conversion map
+    const HIRAGANA_TO_ROMANJI = {
+        'あ': 'a', 'い': 'i', 'う': 'u', 'え': 'e', 'お': 'o',
+        'か': 'ka', 'き': 'ki', 'く': 'ku', 'け': 'ke', 'こ': 'ko',
+        'が': 'ga', 'ぎ': 'gi', 'ぐ': 'gu', 'げ': 'ge', 'ご': 'go',
+        'さ': 'sa', 'し': 'shi', 'す': 'su', 'せ': 'se', 'そ': 'so',
+        'ざ': 'za', 'じ': 'ji', 'ず': 'zu', 'ぜ': 'ze', 'ぞ': 'zo',
+        'た': 'ta', 'ち': 'chi', 'つ': 'tsu', 'て': 'te', 'と': 'to',
+        'だ': 'da', 'ぢ': 'ji', 'づ': 'zu', 'で': 'de', 'ど': 'do',
+        'な': 'na', 'に': 'ni', 'ぬ': 'nu', 'ね': 'ne', 'の': 'no',
+        'は': 'ha', 'ひ': 'hi', 'ふ': 'fu', 'へ': 'he', 'ほ': 'ho',
+        'ば': 'ba', 'び': 'bi', 'ぶ': 'bu', 'べ': 'be', 'ぼ': 'bo',
+        'ぱ': 'pa', 'ぴ': 'pi', 'ぷ': 'pu', 'ぺ': 'pe', 'ぽ': 'po',
+        'ま': 'ma', 'み': 'mi', 'む': 'mu', 'め': 'me', 'も': 'mo',
+        'や': 'ya', 'ゆ': 'yu', 'よ': 'yo',
+        'ら': 'ra', 'り': 'ri', 'る': 'ru', 'れ': 're', 'ろ': 'ro',
+        'わ': 'wa', 'ゐ': 'wi', 'ゑ': 'we', 'を': 'wo', 'ん': 'n',
+        'きゃ': 'kya', 'きゅ': 'kyu', 'きょ': 'kyo',
+        'ぎゃ': 'gya', 'ぎゅ': 'gyu', 'ぎょ': 'gyo',
+        'しゃ': 'sha', 'しゅ': 'shu', 'しょ': 'sho',
+        'じゃ': 'ja', 'じゅ': 'ju', 'じょ': 'jo',
+        'ちゃ': 'cha', 'ちゅ': 'chu', 'ちょ': 'cho',
+        'にゃ': 'nya', 'にゅ': 'nyu', 'にょ': 'nyo',
+        'ひゃ': 'hya', 'ひゅ': 'hyu', 'ひょ': 'hyo',
+        'びゃ': 'bya', 'びゅ': 'byu', 'びょ': 'byo',
+        'ぴゃ': 'pya', 'ぴゅ': 'pyu', 'ぴょ': 'pyo',
+        'みゃ': 'mya', 'みゅ': 'myu', 'みょ': 'myo',
+        'りゃ': 'rya', 'りゅ': 'ryu', 'りょ': 'ryo',
+        'ー': '-', 'っ': '', '・': '·',
+    };
+
+    function hiraganaToRomanji(hiragana) {
+        let result = [];
+        let i = 0;
+        while (i < hiragana.length) {
+            // Try two-character combinations first
+            if (i + 1 < hiragana.length) {
+                const twoChar = hiragana.substring(i, i + 2);
+                if (HIRAGANA_TO_ROMANJI[twoChar]) {
+                    result.push(HIRAGANA_TO_ROMANJI[twoChar]);
+                    i += 2;
+                    continue;
+                }
+            }
+            
+            // Single character
+            const char = hiragana[i];
+            if (HIRAGANA_TO_ROMANJI[char]) {
+                result.push(HIRAGANA_TO_ROMANJI[char]);
+            } else {
+                result.push(char);  // Keep unknown characters as-is
+            }
+            i += 1;
+        }
+        return result.join('');
+    }
+
+    function addRomanjiToHTML(html) {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(html, 'text/html');
+        
+        // Find the furigana span
+        const furiganaSpan = doc.querySelector('.furigana');
+        if (!furiganaSpan) return html;
+
+        // Create romanji span
+        const romanjiSpan = document.createElement('span');
+        romanjiSpan.className = 'romanji';
+
+        // Process each child of furigana span
+        for (const child of furiganaSpan.childNodes) {
+            const romanjiChild = document.createElement('span');
+            
+            if (child.nodeType === Node.TEXT_NODE) {
+                // Plain text node
+                const hiragana = child.textContent.trim();
+                if (hiragana) {
+                    romanjiChild.textContent = hiraganaToRomanji(hiragana);
+                    romanjiSpan.appendChild(romanjiChild);
+                }
+            } else if (child.nodeName === 'RUBY') {
+                // Ruby element (contains rb and rt)
+                const rt = child.querySelector('rt');
+                if (rt) {
+                    const hiragana = rt.textContent.trim();
+                    romanjiChild.textContent = hiraganaToRomanji(hiragana);
+                    romanjiSpan.appendChild(romanjiChild);
+                }
+            } else if (child.nodeName === 'SPAN') {
+                // Nested span
+                const hiragana = child.textContent.trim();
+                if (hiragana) {
+                    romanjiChild.textContent = hiraganaToRomanji(hiragana);
+                    romanjiSpan.appendChild(romanjiChild);
+                }
+            }
+        }
+
+        // Insert romanji before furigana
+        furiganaSpan.parentNode.insertBefore(romanjiSpan, furiganaSpan);
+        
+        return doc.body.innerHTML;
+    }
+
     function decompressText(compressedText) {
         // Decode the base64 string to binary data
         const binaryString = atob(compressedText);
@@ -116,7 +235,8 @@
 
     function showWord(data, offset) {
         const rawArr = JSON.parse(decompressText(data["merge_variables"]["compressed"]));
-        document.getElementById("trmnl-container").innerHTML = rawArr[offset];
+        const htmlWithRomanji = addRomanjiToHTML(rawArr[offset]);
+        document.getElementById("trmnl-container").innerHTML = htmlWithRomanji;
 
         const parentHeight = document.querySelector('.concept_light-representation').clientHeight;
         const fontSize = (parentHeight * 0.5);

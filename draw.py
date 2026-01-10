@@ -14,6 +14,60 @@ import qrcode
 
 DB_PATH = os.path.join("data", "jisho_words.db")
 
+# Hiragana to Romanji conversion map
+HIRAGANA_TO_ROMANJI = {
+    'あ': 'a', 'い': 'i', 'う': 'u', 'え': 'e', 'お': 'o',
+    'か': 'ka', 'き': 'ki', 'く': 'ku', 'け': 'ke', 'こ': 'ko',
+    'が': 'ga', 'ぎ': 'gi', 'ぐ': 'gu', 'げ': 'ge', 'ご': 'go',
+    'さ': 'sa', 'し': 'shi', 'す': 'su', 'せ': 'se', 'そ': 'so',
+    'ざ': 'za', 'じ': 'ji', 'ず': 'zu', 'ぜ': 'ze', 'ぞ': 'zo',
+    'た': 'ta', 'ち': 'chi', 'つ': 'tsu', 'て': 'te', 'と': 'to',
+    'だ': 'da', 'ぢ': 'ji', 'づ': 'zu', 'で': 'de', 'ど': 'do',
+    'な': 'na', 'に': 'ni', 'ぬ': 'nu', 'ね': 'ne', 'の': 'no',
+    'は': 'ha', 'ひ': 'hi', 'ふ': 'fu', 'へ': 'he', 'ほ': 'ho',
+    'ば': 'ba', 'び': 'bi', 'ぶ': 'bu', 'べ': 'be', 'ぼ': 'bo',
+    'ぱ': 'pa', 'ぴ': 'pi', 'ぷ': 'pu', 'ぺ': 'pe', 'ぽ': 'po',
+    'ま': 'ma', 'み': 'mi', 'む': 'mu', 'め': 'me', 'も': 'mo',
+    'や': 'ya', 'ゆ': 'yu', 'よ': 'yo',
+    'ら': 'ra', 'り': 'ri', 'る': 'ru', 'れ': 're', 'ろ': 'ro',
+    'わ': 'wa', 'ゐ': 'wi', 'ゑ': 'we', 'を': 'wo', 'ん': 'n',
+    'きゃ': 'kya', 'きゅ': 'kyu', 'きょ': 'kyo',
+    'ぎゃ': 'gya', 'ぎゅ': 'gyu', 'ぎょ': 'gyo',
+    'しゃ': 'sha', 'しゅ': 'shu', 'しょ': 'sho',
+    'じゃ': 'ja', 'じゅ': 'ju', 'じょ': 'jo',
+    'ちゃ': 'cha', 'ちゅ': 'chu', 'ちょ': 'cho',
+    'にゃ': 'nya', 'にゅ': 'nyu', 'にょ': 'nyo',
+    'ひゃ': 'hya', 'ひゅ': 'hyu', 'ひょ': 'hyo',
+    'びゃ': 'bya', 'びゅ': 'byu', 'びょ': 'byo',
+    'ぴゃ': 'pya', 'ぴゅ': 'pyu', 'ぴょ': 'pyo',
+    'みゃ': 'mya', 'みゅ': 'myu', 'みょ': 'myo',
+    'りゃ': 'rya', 'りゅ': 'ryu', 'りょ': 'ryo',
+    'ー': '-', 'っ': '', '・': '·',
+}
+
+def hiragana_to_romanji(hiragana: str) -> str:
+    """Convert hiragana string to romanji."""
+    result = []
+    i = 0
+    while i < len(hiragana):
+        # Try two-character combinations first
+        if i + 1 < len(hiragana):
+            two_char = hiragana[i:i+2]
+            if two_char in HIRAGANA_TO_ROMANJI:
+                result.append(HIRAGANA_TO_ROMANJI[two_char])
+                i += 2
+                continue
+        
+        # Single character
+        char = hiragana[i]
+        if char in HIRAGANA_TO_ROMANJI:
+            result.append(HIRAGANA_TO_ROMANJI[char])
+        else:
+            result.append(char)  # Keep unknown characters as-is
+        i += 1
+    
+    return ''.join(result)
+
 def get_pat_path(idx):
     pattern_base_path = os.path.join("www", "img")
     return os.path.join(pattern_base_path, f"gray-{idx}.png")
@@ -291,23 +345,40 @@ def plot_japanese(data: FullMeaning, name: str, width: int = 780, height: int = 
     extents = ctx.text_extents(kanji)
     x_pos = (plot_width - extents.x_advance) / 2
     y_pos = (plot_height / 2) - config_margin_bottom
+    
+    # Calculate vertical positions for romanji, furigana, and kanji
+    ctx.set_font_size(font_size/4)
+    romanji_height = ctx.text_extents("romanji").height
+    ctx.set_font_size(font_size/3)
+    furigana_height = ctx.text_extents("ふりがな").height
+    
     y_pos_furigana = y_pos - extents.height
+    y_pos_romanji = y_pos_furigana - furigana_height + 2  # Bring closer to furigana
 
     for block in data.word:
-        # Draw text
+        # Draw kanji
+        ctx.set_font_size(font_size)
         ctx.move_to(x_pos, y_pos)
         kanji = str(block.kanji)
         kanji_extents = ctx.text_extents(kanji)
         ctx.show_text(kanji)
 
-
+        # Draw furigana (hiragana)
         ctx.set_font_size(font_size/3)
         furigana = block.furigana
         furigana_extents = ctx.text_extents(furigana)
         x_pos_furigana = x_pos + (kanji_extents.x_advance - furigana_extents.x_advance) / 2
         ctx.move_to(x_pos_furigana, y_pos_furigana)
-
         ctx.show_text(furigana)
+        
+        # Draw romanji above furigana
+        ctx.set_font_size(font_size/4)
+        romanji = hiragana_to_romanji(furigana)
+        romanji_extents = ctx.text_extents(romanji)
+        x_pos_romanji = x_pos + (kanji_extents.x_advance - romanji_extents.x_advance) / 2
+        ctx.move_to(x_pos_romanji, y_pos_romanji)
+        ctx.show_text(romanji)
+        
         ctx.set_font_size(font_size)
         x_pos += kanji_extents.x_advance + 3
 
