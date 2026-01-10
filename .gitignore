@@ -1,6 +1,12 @@
 /venv
+/.venv
 /.vscode
 /credential
 /.python-version
 *__pycache__*
 .env
+/data/
+jisho_pages/
+/jishi scrape/*.html
+*.db
+/www/img/
