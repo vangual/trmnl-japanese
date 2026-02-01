@@ -6,6 +6,8 @@ import base64
 from datetime import datetime, timedelta
 import os
 from typing import List, Dict
+from collections import defaultdict
+import time
 
 import traceback
 import sys
@@ -16,7 +18,7 @@ import requests
 from pprint import pprint
 
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, HTTPException
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.exceptions import RequestValidationError
@@ -137,7 +139,7 @@ def generate_payload_to_trmnl():
     return payload
 
 def send_to_trmnl():
-    trnml_stat= {}
+    trnml_stat = {}
     today_str = datetime.now().strftime("%Y-%m-%d")
 
     try:
@@ -149,20 +151,24 @@ def send_to_trmnl():
     if TRMNL_API_KEY is None:
         return
 
-    try:
-        with open(TRNML_HISTORY_PATH, 'r') as file:
-            trnml_stat = json.load(file)
-    except FileNotFoundError:
-        pass
-    except json.JSONDecodeError:
-        logger.error(f"[send_to_trmnl] invalid JSON file '{TRNML_HISTORY_PATH}'")
-    except Exception as e:
-        logger.error(f"[send_to_trmnl] {traceback.format_exc()}")
+    # Serverless mode: skip file operations on ephemeral storage
+    SERVERLESS_MODE = os.environ.get('SERVERLESS_MODE', 'false').lower() == 'true'
 
-    if "last_datatime" in trnml_stat:
-        if trnml_stat["last_datatime"] == today_str:
-            logger.info("[send_to_trmnl] PASS")
-            return
+    if not SERVERLESS_MODE:
+        try:
+            with open(TRNML_HISTORY_PATH, 'r') as file:
+                trnml_stat = json.load(file)
+        except FileNotFoundError:
+            pass
+        except json.JSONDecodeError:
+            logger.error(f"[send_to_trmnl] invalid JSON file '{TRNML_HISTORY_PATH}'")
+        except Exception:
+            logger.error(f"[send_to_trmnl] {traceback.format_exc()}")
+
+        if "last_datatime" in trnml_stat:
+            if trnml_stat["last_datatime"] == today_str:
+                logger.info("[send_to_trmnl] PASS")
+                return
 
     payload = generate_payload_to_trmnl()
 
@@ -170,10 +176,13 @@ def send_to_trmnl():
     response = requests.post(url, json=payload)
     logger.info(response)
     if response.status_code == 200:
-        with open(TRNML_HISTORY_PATH, "w") as fp:
-            json.dump({
-                "last_datatime": today_str,
-            }, fp, indent=2)
+        if not SERVERLESS_MODE:
+            with open(TRNML_HISTORY_PATH, "w") as fp:
+                json.dump({
+                    "last_datatime": today_str,
+                }, fp, indent=2)
+        else:
+            logger.info(f"[send_to_trmnl] Successfully sent for {today_str}")
     else:
         logger.error(response.text)
 
@@ -181,7 +190,7 @@ async def updater():
     while True:
         try:
             send_to_trmnl()
-        except Exception as e:
+        except Exception:
             logger.error(f"[updater] {traceback.format_exc()}")
         await asyncio.sleep(3600)
 
@@ -192,6 +201,75 @@ async def lifespan(app: FastAPI):
     task.cancel()
 
 app = FastAPI(lifespan=lifespan)
+
+# Protected endpoints that require token authentication
+PROTECTED_PATHS = ["/api/plot", "/api/draw"]
+API_TOKEN = os.environ.get('API_TOKEN', None)
+
+# Rate limiting: in-memory storage (resets on restart)
+rate_limit_storage = defaultdict(list)
+RATE_LIMIT_REQUESTS = int(os.environ.get('RATE_LIMIT_REQUESTS', 100))  # requests per window
+RATE_LIMIT_WINDOW = int(os.environ.get('RATE_LIMIT_WINDOW', 60))  # seconds
+
+
+@app.middleware("http")
+async def rate_limit_middleware(request: Request, call_next):
+    """Rate limiting middleware using in-memory storage."""
+    client_ip = request.client.host if request.client else "unknown"
+    current_time = time.time()
+
+    # Clean old entries for this IP
+    rate_limit_storage[client_ip] = [
+        timestamp for timestamp in rate_limit_storage[client_ip]
+        if current_time - timestamp < RATE_LIMIT_WINDOW
+    ]
+
+    # Check rate limit
+    if len(rate_limit_storage[client_ip]) >= RATE_LIMIT_REQUESTS:
+        return Response(
+            status_code=429,
+            content="Rate limit exceeded. Please try again later."
+        )
+
+    # Record this request
+    rate_limit_storage[client_ip].append(current_time)
+
+    response = await call_next(request)
+    return response
+
+
+@app.middleware("http")
+async def token_auth_middleware(request: Request, call_next):
+    """Token authentication middleware for protected endpoints."""
+    # Check if this path requires authentication
+    if any(request.url.path.startswith(path) for path in PROTECTED_PATHS):
+        if API_TOKEN is not None:
+            # Check query parameters
+            token = request.query_params.get('token')
+
+            # Check form data for POST requests
+            if token is None and request.method == 'POST':
+                try:
+                    form = await request.form()
+                    token = form.get('token')
+                except Exception:
+                    pass
+            if token != API_TOKEN:
+                return Response(
+                    status_code=403,
+                    content="Invalid or missing token"
+                )
+        else:
+            # Log error for missing API_TOKEN configuration
+            logger.error("[token_auth_middleware] API_TOKEN not set in environment variables.")
+            return Response(
+                status_code=503,
+                content="Configuration error, application aborted"
+            )
+
+    response = await call_next(request)
+    return response
+
 
 @app.middleware("http")
 async def strip_path_prefix(request: Request, call_next):
@@ -248,10 +326,10 @@ async def get_daily_words():
 if __name__ == '__main__':
     app.add_middleware(GZipMiddleware, minimum_size=1000)
     import uvicorn
+    port = int(os.environ.get('PORT', 8080))
     uvicorn.run("main:app",
-                port=80,
+                port=port,
                 host='0.0.0.0',
-                reload=True,
-                log_level='debug',
+                reload=False,
+                log_level='info',
                 workers=1)
-

@@ -1,0 +1,17 @@
+# Build context optimization
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+.git/
+.gitignore
+*.md
+docker-compose.yml
+.dockerignore
+Makefile
+.venv/
+venv/
+data/*.json
+.env

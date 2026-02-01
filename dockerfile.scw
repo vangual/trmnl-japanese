@@ -1,0 +1,59 @@
+# Multi-stage build for optimized image size and cold-boot time
+FROM python:3.10-slim AS builder
+
+WORKDIR /build
+
+# Install build dependencies
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        build-essential \
+        gcc \
+        pkg-config \
+        libcairo2-dev \
+        libgirepository1.0-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Upgrade pip to fix security vulnerabilities
+RUN pip install --upgrade pip
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+
+# Runtime stage
+FROM python:3.10-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+ENV APP_HOME=/app
+ENV DATA_DIR=/app/data
+
+WORKDIR $APP_HOME
+
+# Install only runtime libraries (not build tools)
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        fontconfig \
+        libcairo2 \
+        libgirepository-1.0-1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Upgrade pip in runtime stage to fix security vulnerabilities
+RUN pip install --upgrade pip
+
+RUN mkdir -p /usr/share/fonts/truetype/custom $DATA_DIR $APP_HOME/www/img
+
+COPY ./www/NotoSansJP-VariableFont_wght.ttf /usr/share/fonts/truetype/custom/
+RUN fc-cache -f -v
+
+# Copy Python dependencies from builder
+COPY --from=builder /install /usr/local
+
+# Copy pre-built database (build fails if missing)
+COPY data/jisho_words.db $DATA_DIR/
+
+COPY *.py $APP_HOME/
+COPY www $APP_HOME/www/
+
+EXPOSE 8080
+
+CMD ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8080"]
