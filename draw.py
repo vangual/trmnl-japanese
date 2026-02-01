@@ -344,7 +344,7 @@ def plot_japanese(data: FullMeaning, name: str, width: int = 780, height: int = 
     ctx.set_font_size(font_size)
     extents = ctx.text_extents(kanji)
     x_pos = (plot_width - extents.x_advance) / 2
-    y_pos = (plot_height / 2) - config_margin_bottom
+    y_pos = (plot_height / 2) + 15 - config_margin_bottom  # Shift down by 15px to prevent romaji cutoff
     
     # Calculate vertical positions for romanji, furigana, and kanji
     ctx.set_font_size(font_size/4)
@@ -368,6 +368,7 @@ def plot_japanese(data: FullMeaning, name: str, width: int = 780, height: int = 
         furigana = block.furigana
         furigana_extents = ctx.text_extents(furigana)
         x_pos_furigana = x_pos + (kanji_extents.x_advance - furigana_extents.x_advance) / 2
+        ctx.set_source_rgb(0.4, 0.4, 0.4)  # Gray color for furigana
         ctx.move_to(x_pos_furigana, y_pos_furigana)
         ctx.show_text(furigana)
         
@@ -376,9 +377,11 @@ def plot_japanese(data: FullMeaning, name: str, width: int = 780, height: int = 
         romanji = hiragana_to_romanji(furigana)
         romanji_extents = ctx.text_extents(romanji)
         x_pos_romanji = x_pos + (kanji_extents.x_advance - romanji_extents.x_advance) / 2
+        ctx.set_source_rgb(0.4, 0.4, 0.4)  # Gray color for romanji
         ctx.move_to(x_pos_romanji, y_pos_romanji)
         ctx.show_text(romanji)
         
+        ctx.set_source_rgb(0, 0, 0)  # Reset to black for kanji
         ctx.set_font_size(font_size)
         x_pos += kanji_extents.x_advance + 3
 
@@ -423,8 +426,10 @@ def plot_japanese(data: FullMeaning, name: str, width: int = 780, height: int = 
 
     ctx.set_font_size(font_size_jp)
     height_kanji = ctx.text_extents("漢字").height
-    ctx.set_font_size(font_size_jp/3)
+    ctx.set_font_size(font_size_jp/2)
     height_furigana = ctx.text_extents("ふりがな").height
+    ctx.set_font_size(font_size_jp/4)
+    height_romanji = ctx.text_extents("romanji").height
     ctx.set_font_size(font_size_en)
     height_english = ctx.text_extents("English").height
 
@@ -433,8 +438,9 @@ def plot_japanese(data: FullMeaning, name: str, width: int = 780, height: int = 
     x_pos = (plot_width - extents.x_advance) / 2
 
     y_pos_en = plot_height - 10
-    y_pos_kanji = y_pos_en - height_english - 5
+    y_pos_kanji = y_pos_en - height_english - 3
     y_pos_furigana = y_pos_kanji - height_kanji
+    y_pos_romanji = y_pos_furigana - height_furigana + 2  # Bring closer to furigana
 
     for furigana, kanji in data.japanese:
         if kanji is None:
@@ -448,8 +454,19 @@ def plot_japanese(data: FullMeaning, name: str, width: int = 780, height: int = 
         if furigana is not None:
             ctx.set_font_size(font_size_jp/2)
             extents = ctx.text_extents(furigana)
+            ctx.set_source_rgb(0.4, 0.4, 0.4)  # Gray color for furigana
             ctx.move_to(x_pos, y_pos_furigana)
             ctx.show_text(furigana)
+            
+            # Draw romanji above furigana
+            ctx.set_font_size(font_size_jp/4)
+            romanji = hiragana_to_romanji(furigana)
+            romanji_extents = ctx.text_extents(romanji)
+            ctx.set_source_rgb(0.4, 0.4, 0.4)  # Gray color for romanji
+            ctx.move_to(x_pos, y_pos_romanji)
+            ctx.show_text(romanji)
+            
+            ctx.set_source_rgb(0, 0, 0)  # Reset to black
 
         x_pos += kanji_extents.x_advance
 
