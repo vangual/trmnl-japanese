@@ -31,6 +31,10 @@ HIRAGANA_TO_ROMANJI = {
     'や': 'ya', 'ゆ': 'yu', 'よ': 'yo',
     'ら': 'ra', 'り': 'ri', 'る': 'ru', 'れ': 're', 'ろ': 'ro',
     'わ': 'wa', 'ゐ': 'wi', 'ゑ': 'we', 'を': 'wo', 'ん': 'n',
+    # Small kana (standalone)
+    'ぁ': 'a', 'ぃ': 'i', 'ぅ': 'u', 'ぇ': 'e', 'ぉ': 'o',
+    'ゃ': 'ya', 'ゅ': 'yu', 'ょ': 'yo',
+    'ゎ': 'wa',
     'きゃ': 'kya', 'きゅ': 'kyu', 'きょ': 'kyo',
     'ぎゃ': 'gya', 'ぎゅ': 'gyu', 'ぎょ': 'gyo',
     'しゃ': 'sha', 'しゅ': 'shu', 'しょ': 'sho',
@@ -45,32 +49,85 @@ HIRAGANA_TO_ROMANJI = {
     'ー': '-', 'っ': '', '・': '·',
 }
 
-def hiragana_to_romanji(hiragana: str) -> str:
-    """Convert hiragana string to romanji."""
+# Katakana to Romanji conversion map (same romanization as hiragana)
+KATAKANA_TO_ROMANJI = {
+    'ア': 'a', 'イ': 'i', 'ウ': 'u', 'エ': 'e', 'オ': 'o',
+    'カ': 'ka', 'キ': 'ki', 'ク': 'ku', 'ケ': 'ke', 'コ': 'ko',
+    'ガ': 'ga', 'ギ': 'gi', 'グ': 'gu', 'ゲ': 'ge', 'ゴ': 'go',
+    'サ': 'sa', 'シ': 'shi', 'ス': 'su', 'セ': 'se', 'ソ': 'so',
+    'ザ': 'za', 'ジ': 'ji', 'ズ': 'zu', 'ゼ': 'ze', 'ゾ': 'zo',
+    'タ': 'ta', 'チ': 'chi', 'ツ': 'tsu', 'テ': 'te', 'ト': 'to',
+    'ダ': 'da', 'ヂ': 'ji', 'ヅ': 'zu', 'デ': 'de', 'ド': 'do',
+    'ナ': 'na', 'ニ': 'ni', 'ヌ': 'nu', 'ネ': 'ne', 'ノ': 'no',
+    'ハ': 'ha', 'ヒ': 'hi', 'フ': 'fu', 'ヘ': 'he', 'ホ': 'ho',
+    'バ': 'ba', 'ビ': 'bi', 'ブ': 'bu', 'ベ': 'be', 'ボ': 'bo',
+    'パ': 'pa', 'ピ': 'pi', 'プ': 'pu', 'ペ': 'pe', 'ポ': 'po',
+    'マ': 'ma', 'ミ': 'mi', 'ム': 'mu', 'メ': 'me', 'モ': 'mo',
+    'ヤ': 'ya', 'ユ': 'yu', 'ヨ': 'yo',
+    'ラ': 'ra', 'リ': 'ri', 'ル': 'ru', 'レ': 're', 'ロ': 'ro',
+    'ワ': 'wa', 'ヰ': 'wi', 'ヱ': 'we', 'ヲ': 'wo', 'ン': 'n',
+    # Small katakana (standalone)
+    'ァ': 'a', 'ィ': 'i', 'ゥ': 'u', 'ェ': 'e', 'ォ': 'o',
+    'ャ': 'ya', 'ュ': 'yu', 'ョ': 'yo',
+    'ヮ': 'wa',
+    'キャ': 'kya', 'キュ': 'kyu', 'キョ': 'kyo',
+    'ギャ': 'gya', 'ギュ': 'gyu', 'ギョ': 'gyo',
+    'シャ': 'sha', 'シュ': 'shu', 'ショ': 'sho',
+    'ジャ': 'ja', 'ジュ': 'ju', 'ジョ': 'jo',
+    'チャ': 'cha', 'チュ': 'chu', 'チョ': 'cho',
+    'ニャ': 'nya', 'ニュ': 'nyu', 'ニョ': 'nyo',
+    'ヒャ': 'hya', 'ヒュ': 'hyu', 'ヒョ': 'hyo',
+    'ビャ': 'bya', 'ビュ': 'byu', 'ビョ': 'byo',
+    'ピャ': 'pya', 'ピュ': 'pyu', 'ピョ': 'pyo',
+    'ミャ': 'mya', 'ミュ': 'myu', 'ミョ': 'myo',
+    'リャ': 'rya', 'リュ': 'ryu', 'リョ': 'ryo',
+    'ー': '-', 'ッ': '', '・': '·',
+}
+
+
+def is_hiragana_or_katakana(char: str) -> bool:
+    """Check if a character is hiragana or katakana."""
+    if not char:
+        return False
+    code = ord(char)
+    # Hiragana: 0x3040-0x309F, Katakana: 0x30A0-0x30FF
+    return (0x3040 <= code <= 0x309F) or (0x30A0 <= code <= 0x30FF)
+
+
+def hiragana_to_romanji(text: str) -> str:
+    """Convert hiragana or katakana string to romanji."""
     result = []
     i = 0
-    while i < len(hiragana):
+    while i < len(text):
         # Try two-character combinations first
-        if i + 1 < len(hiragana):
-            two_char = hiragana[i:i+2]
+        if i + 1 < len(text):
+            two_char = text[i:i + 2]
             if two_char in HIRAGANA_TO_ROMANJI:
                 result.append(HIRAGANA_TO_ROMANJI[two_char])
                 i += 2
                 continue
-        
+            if two_char in KATAKANA_TO_ROMANJI:
+                result.append(KATAKANA_TO_ROMANJI[two_char])
+                i += 2
+                continue
+
         # Single character
-        char = hiragana[i]
+        char = text[i]
         if char in HIRAGANA_TO_ROMANJI:
             result.append(HIRAGANA_TO_ROMANJI[char])
+        elif char in KATAKANA_TO_ROMANJI:
+            result.append(KATAKANA_TO_ROMANJI[char])
         else:
             result.append(char)  # Keep unknown characters as-is
         i += 1
-    
+
     return ''.join(result)
+
 
 def get_pat_path(idx):
     pattern_base_path = os.path.join("www", "img")
     return os.path.join(pattern_base_path, f"gray-{idx}.png")
+
 
 def get_all_words() -> List[Dict]:
     # Connect to database
@@ -97,6 +154,7 @@ def get_all_words() -> List[Dict]:
 
     finally:
         conn.close()
+
 
 def extract_meaning(html: str) -> tuple[str, List[tuple], str]:
     soup = BeautifulSoup(html, "html.parser")
@@ -128,14 +186,16 @@ def extract_meaning(html: str) -> tuple[str, List[tuple], str]:
 
     return meaning, li_elements, english
 
+
 class RepresentationBlock:
-    def __init__(self, kanji: str, furigana: str, furigana_span: str|None = None):
+    def __init__(self, kanji: str, furigana: str, furigana_span: str | None = None):
         self.kanji = kanji
         self.furigana = furigana
         self.furigana_span = furigana_span
 
     def __repr__(self):
         return f"RepresentationBlock(kanji={self.kanji!r}, furigana={self.furigana!r}, furigana_span={self.furigana_span!r})"
+
 
 class TextBlock:
     def __init__(self, char: str, is_span: bool):
@@ -154,6 +214,7 @@ class TextBlock:
     def __repr__(self):
         return self.char
 
+
 class FullMeaning:
     def __init__(self, word: List[RepresentationBlock], meaning: str, japanese: List[tuple], english: str):
         self.word = word
@@ -163,6 +224,7 @@ class FullMeaning:
 
     def __repr__(self):
         return f"FullMeaning(word={self.word!r}, meaning={self.meaning!r}, japanese={self.japanese!r}, english={self.english!r})"
+
 
 def extract_representation(html: str):
     soup = BeautifulSoup(html, 'html.parser')
@@ -217,6 +279,7 @@ def extract_representation(html: str):
 
     raise ValueError("Mismatch between furigana and text lengths")
 
+
 def get_font_size_constraint_width(ctx: cairo.Context, text: str, max_width: float, initial_size: int = 96, min_size: int = 8) -> int:
     font_size = initial_size
     while True:
@@ -229,12 +292,13 @@ def get_font_size_constraint_width(ctx: cairo.Context, text: str, max_width: flo
             if font_size < min_size:
                 return font_size
 
+
 def get_font_size_constraint_height(ctx: cairo.Context, text: str, furigana: str, max_height: float, initial_size: int = 96, min_size: int = 8) -> int:
     font_size = initial_size
     while True:
         ctx.set_font_size(font_size)
         extents = ctx.text_extents(text)
-        ctx.set_font_size(font_size/3)
+        ctx.set_font_size(font_size / 3)
         extents_furigana = ctx.text_extents(furigana)
         if (extents.height + extents_furigana.height) < max_height:
             return font_size
@@ -242,6 +306,7 @@ def get_font_size_constraint_height(ctx: cairo.Context, text: str, furigana: str
             font_size -= 1
             if font_size < min_size:
                 return font_size
+
 
 def plot_qr_code(ctx: cairo.Context, data: str, qr_code_width: int, plot_width: int):
     qr = qrcode.QRCode(
@@ -290,6 +355,7 @@ def plot_qr_code(ctx: cairo.Context, data: str, qr_code_width: int, plot_width: 
 
     ctx.set_source_rgb(0, 0, 0)
 
+
 def get_center_semicolon_pos(string: str) -> int:
     idx = 0
     length = len(string)
@@ -308,13 +374,14 @@ def get_center_semicolon_pos(string: str) -> int:
             break
     return -1
 
+
 def plot_japanese(data: FullMeaning, name: str, width: int = 780, height: int = 460) -> str:
     config_margin_top = 10
     config_margin_right = 10
     config_margin_bottom = 10
     config_margin_left = 10
 
-    container_width  = width
+    container_width = width
     container_height = height
 
     plot_width = container_width - config_margin_left - config_margin_right
@@ -338,56 +405,62 @@ def plot_japanese(data: FullMeaning, name: str, width: int = 780, height: int = 
     jisho_url = f"https://jisho.org/search/{kanji}"
 
     font_size_w = get_font_size_constraint_width(ctx, kanji, plot_width, initial_size=150, min_size=48)
-    font_size_h = get_font_size_constraint_height(ctx, kanji, "フリガナ", plot_height/2, initial_size=150, min_size=48)
+    font_size_h = get_font_size_constraint_height(ctx, kanji, "フリガナ", plot_height /2, initial_size=150, min_size=48)
     font_size = min(font_size_w, font_size_h)
 
     ctx.set_font_size(font_size)
     extents = ctx.text_extents(kanji)
     x_pos = (plot_width - extents.x_advance) / 2
     y_pos = (plot_height / 2) + 15 - config_margin_bottom  # Shift down by 15px to prevent romaji cutoff
-    
+
     # Calculate vertical positions for romanji, furigana, and kanji
-    ctx.set_font_size(font_size/4)
+    ctx.set_font_size(font_size / 4)
     romanji_height = ctx.text_extents("romanji").height
-    ctx.set_font_size(font_size/3)
+    ctx.set_font_size(font_size / 3)
     furigana_height = ctx.text_extents("ふりがな").height
-    
+
     y_pos_furigana = y_pos - extents.height
     y_pos_romanji = y_pos_furigana - furigana_height + 2  # Bring closer to furigana
 
     for block in data.word:
-        # Draw kanji
+        # Draw kanji/character
         ctx.set_font_size(font_size)
         ctx.move_to(x_pos, y_pos)
         kanji = str(block.kanji)
         kanji_extents = ctx.text_extents(kanji)
         ctx.show_text(kanji)
 
-        # Draw furigana (hiragana)
-        ctx.set_font_size(font_size/3)
+        # Determine what to use as furigana:
+        # 1. If block.furigana exists, use it
+        # 2. If block.kanji is hiragana/katakana, use the kanji itself as furigana
         furigana = block.furigana
-        furigana_extents = ctx.text_extents(furigana)
-        x_pos_furigana = x_pos + (kanji_extents.x_advance - furigana_extents.x_advance) / 2
-        ctx.set_source_rgb(0.4, 0.4, 0.4)  # Gray color for furigana
-        ctx.move_to(x_pos_furigana, y_pos_furigana)
-        ctx.show_text(furigana)
-        
-        # Draw romanji above furigana
-        ctx.set_font_size(font_size/4)
-        romanji = hiragana_to_romanji(furigana)
-        romanji_extents = ctx.text_extents(romanji)
-        x_pos_romanji = x_pos + (kanji_extents.x_advance - romanji_extents.x_advance) / 2
-        ctx.set_source_rgb(0.4, 0.4, 0.4)  # Gray color for romanji
-        ctx.move_to(x_pos_romanji, y_pos_romanji)
-        ctx.show_text(romanji)
-        
+        if not furigana and all(is_hiragana_or_katakana(char) for char in kanji):
+            furigana = kanji
+
+        if furigana:  # Now draw if we have furigana (either explicit or the kana itself)
+            # Draw furigana (hiragana)
+            ctx.set_font_size(font_size / 3)
+            furigana_extents = ctx.text_extents(furigana)
+            x_pos_furigana = x_pos + (kanji_extents.x_advance - furigana_extents.x_advance) / 2
+            ctx.set_source_rgb(0.4, 0.4, 0.4)  # Gray color for furigana
+            ctx.move_to(x_pos_furigana, y_pos_furigana)
+            ctx.show_text(furigana)
+
+            # Draw romanji above furigana
+            ctx.set_font_size(font_size / 4)
+            romanji = hiragana_to_romanji(furigana)
+            romanji_extents = ctx.text_extents(romanji)
+            x_pos_romanji = x_pos + (kanji_extents.x_advance - romanji_extents.x_advance) / 2
+            ctx.set_source_rgb(0.4, 0.4, 0.4)  # Gray color for romanji
+            ctx.move_to(x_pos_romanji, y_pos_romanji)
+            ctx.show_text(romanji)
+
         ctx.set_source_rgb(0, 0, 0)  # Reset to black for kanji
         ctx.set_font_size(font_size)
         x_pos += kanji_extents.x_advance + 3
 
-
     ctx.select_font_face("Noto Sans JP",
-                        cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+                         cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
     meaning = data.meaning
 
     semicolon_pos = get_center_semicolon_pos(meaning)
@@ -398,8 +471,8 @@ def plot_japanese(data: FullMeaning, name: str, width: int = 780, height: int = 
 
     if font_size != meaning_font_size and semicolon_pos != -1:
         # break into two lines
-        meaning_left  = meaning[:semicolon_pos] + ";"
-        meaning_right = meaning[semicolon_pos+2:]
+        meaning_left = meaning[:semicolon_pos] + ";"
+        meaning_right = meaning[semicolon_pos + 2:]
         extents = ctx.text_extents(meaning_left)
         x_pos = (plot_width - extents.x_advance) / 2
         y_pos = y_pos + extents.height + meaning_padding_top
@@ -421,14 +494,15 @@ def plot_japanese(data: FullMeaning, name: str, width: int = 780, height: int = 
     japanese_sentence = ""
     for furigana, kanji in data.japanese:
         japanese_sentence += kanji if kanji is not None else ""
+
     font_size_jp = get_font_size_constraint_width(ctx, japanese_sentence, plot_width, initial_size=28, min_size=8)
     font_size_en = get_font_size_constraint_width(ctx, data.english, plot_width, initial_size=20, min_size=8)
+    # Romanji font size slightly smaller than English for better fit
+    font_size_romanji = min(font_size_en, int(font_size_jp * 0.6))
 
     ctx.set_font_size(font_size_jp)
     height_kanji = ctx.text_extents("漢字").height
-    ctx.set_font_size(font_size_jp/2)
-    height_furigana = ctx.text_extents("ふりがな").height
-    ctx.set_font_size(font_size_jp/4)
+    ctx.set_font_size(font_size_romanji)
     height_romanji = ctx.text_extents("romanji").height
     ctx.set_font_size(font_size_en)
     height_english = ctx.text_extents("English").height
@@ -439,33 +513,55 @@ def plot_japanese(data: FullMeaning, name: str, width: int = 780, height: int = 
 
     y_pos_en = plot_height - 10
     y_pos_kanji = y_pos_en - height_english - 3
-    y_pos_furigana = y_pos_kanji - height_kanji
-    y_pos_romanji = y_pos_furigana - height_furigana + 2  # Bring closer to furigana
+    y_pos_romanji = y_pos_kanji - height_kanji - 2  # Position romanji above kanji
 
+    # Draw kanji sentence with romanji above each character
+    is_first = True
     for furigana, kanji in data.japanese:
         if kanji is None:
             raise ValueError("Kanji cannot be None in japanese sentence")
 
+        # Draw separator line before each word (except first)
+        if not is_first:
+            ctx.set_source_rgb(0.7, 0.7, 0.7)  # Light gray for separator
+            ctx.set_line_width(0.5)
+            separator_x = x_pos - 2
+            ctx.move_to(separator_x, y_pos_romanji - 5)
+            ctx.line_to(separator_x, y_pos_kanji + 5)
+            ctx.stroke()
+            ctx.set_source_rgb(0, 0, 0)  # Reset to black
+        is_first = False
+
+        # Draw kanji/kana
         ctx.set_font_size(font_size_jp)
         kanji_extents = ctx.text_extents(kanji)
         ctx.move_to(x_pos, y_pos_kanji)
         ctx.show_text(kanji)
 
-        if furigana is not None:
-            ctx.set_font_size(font_size_jp/2)
-            extents = ctx.text_extents(furigana)
-            ctx.set_source_rgb(0.4, 0.4, 0.4)  # Gray color for furigana
-            ctx.move_to(x_pos, y_pos_furigana)
-            ctx.show_text(furigana)
-            
-            # Draw romanji above furigana
-            ctx.set_font_size(font_size_jp/4)
-            romanji = hiragana_to_romanji(furigana)
+        # Convert to romanji and draw above
+        # Priority: use furigana if available, otherwise use kanji
+        text_to_convert = furigana if furigana is not None else kanji
+
+        if text_to_convert is not None:
+            # Convert the entire text to romanji (handles multi-character combinations)
+            if all(is_hiragana_or_katakana(char) for char in text_to_convert):
+                romanji = hiragana_to_romanji(text_to_convert)
+            else:
+                # Mixed content: convert only kana portions
+                romanji = ""
+                for char in text_to_convert:
+                    if is_hiragana_or_katakana(char):
+                        romanji += hiragana_to_romanji(char)
+                    else:
+                        romanji += char
+
+            # Draw romanji centered above the kanji
+            ctx.set_font_size(font_size_romanji)
             romanji_extents = ctx.text_extents(romanji)
+            x_pos_romanji = x_pos + (kanji_extents.x_advance - romanji_extents.x_advance) / 2
             ctx.set_source_rgb(0.4, 0.4, 0.4)  # Gray color for romanji
-            ctx.move_to(x_pos, y_pos_romanji)
+            ctx.move_to(x_pos_romanji, y_pos_romanji)
             ctx.show_text(romanji)
-            
             ctx.set_source_rgb(0, 0, 0)  # Reset to black
 
         x_pos += kanji_extents.x_advance
@@ -483,6 +579,7 @@ def plot_japanese(data: FullMeaning, name: str, width: int = 780, height: int = 
 
     return svg_path
 
+
 def plot_word(word, width: int = 780, height: int = 460, name=None) -> str:
     try:
         word_id = word["word_id"]
@@ -498,10 +595,12 @@ def plot_word(word, width: int = 780, height: int = 460, name=None) -> str:
         print(word["meaning_wrapper"])
         return ""
 
+
 def generate_word(width: int = 780, height: int = 460, word_id: int = 0) -> str:
     data = get_all_words()
     d = data[word_id]
     return plot_word(d, width, height)
+
 
 def generate_word_date(width: int = 780, height: int = 460, date_str: str = "", offset: int = 0) -> str:
     data = get_all_words()
@@ -509,6 +608,7 @@ def generate_word_date(width: int = 780, height: int = 460, date_str: str = "", 
     random.seed(seed)
     data_rand = random.sample(data, 4)
     return plot_word(data_rand[offset % 4], width, height)
+
 
 if __name__ == '__main__':
     # data = get_all_words()
